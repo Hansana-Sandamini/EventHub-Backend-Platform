@@ -1,0 +1,9 @@
+[submodule "config-server"]
+	path = config-server
+	url = https://github.com/Hansana-Sandamini/EventHub-Config-Server.git
+[submodule "api-gateway"]
+	path = api-gateway
+	url = https://github.com/Hansana-Sandamini/EventHub-Api-Gateway.git
+[submodule "service-registry"]
+	path = service-registry
+	url = https://github.com/Hansana-Sandamini/EventHub-Service-Registry.git
