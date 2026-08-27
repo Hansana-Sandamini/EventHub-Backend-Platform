@@ -1,12 +1,32 @@
 # EventHub Platform Infrastructure (`platform`)
 
-The `platform/` directory contains the foundational infrastructure components for the **EventHub - Event & Ticketing Platform**. These components provide centralized configuration management, dynamic service discovery, and unified API routing across all microservices.
+The `platform/` directory contains the foundational infrastructure components for the **EventHub - Event & Ticketing Platform**. These components provide centralized configuration management via Git, dynamic service discovery across GCP Managed Instance Groups (MIGs), and unified API routing.
 
-## Architecture Overview
+---
+
+## 👨‍🎓 Student & Project Metadata
+
+| Requirement | Details |
+|---|---|
+| **Student Name** | Hansana Sandamini |
+| **Student Number / ID** | `241722055` |
+| **Slack Handle** | `@Hansana_Sandamini` |
+| **GCP Project ID** | `eventhub-project-506715` |
+| **Module** | ITS 2130 - Enterprise Cloud Architecture (ECA) |
+
+---
+
+## 🏛️ Infrastructure Architecture
 
 ```
 +-----------------------------------------------------------------------+
-|                             API Gateway                               |
+|                       GCP External Load Balancer                      |
+|                       http://35.200.169.73:7000                       |
++-----------------------------------+-----------------------------------+
+                                    |
+                                    v
++-----------------------------------------------------------------------+
+|                            API Gateway                                |
 |                           (Port: 7000)                                |
 +-----------------------------------+-----------------------------------+
                                     | Routing & Discovery
@@ -19,47 +39,86 @@ The `platform/` directory contains the foundational infrastructure components fo
                                     ^ Dynamic Registration
                                     |
                     +---------------+---------------+
-                    |  Central Config Server        |
-                    |       (Port: 9000)            |
+                    |     Central Config Server     |
+                    |          (Port: 9000)         |
+                    +---------------+---------------+
+                                    | Remote Git Sync
+                                    v
+                    +-------------------------------+
+                    | EventHub-Configurations Repo  |
+                    | (GitHub Remote Configuration) |
                     +-------------------------------+
 ```
 
-## Infrastructure Modules
+---
+
+## 📦 Infrastructure Modules
 
 | Component | Directory | Port | Description |
 |---|---|---|---|
-| **Config-Server** | `./config-server` | `9000` | Centralized configuration server serving native YAML configurations to all services |
-| **Service-Registry** | `./service-registry` | `9001` | Netflix Eureka server for dynamic microservice discovery and instance tracking |
-| **Api-Gateway** | `./api-gateway` | `7000` | Spring Cloud Gateway providing single entry-point routing, CORS management, and load balancing |
+| **Config-Server** | `./config-server` | `9000` | Centralized configuration server fetching externalized configurations from Git |
+| **Service-Registry** | `./service-registry` | `9001` | Netflix Eureka server for dynamic service discovery across GCP MIG nodes |
+| **Api-Gateway** | `./api-gateway` | `7000` | Reactive Spring Cloud Gateway providing entry-point routing and load balancing |
 
-## Technology Stack
+---
+
+## 🛠️ Technology Stack & External Services
 
 - **Java**: 25
 - **Spring Boot**: 4.1.0
 - **Spring Cloud**: 2025.1.2
-- **Spring Cloud Config Server**: Native filesystem backend
+- **Spring Cloud Config Server**: Remote Git Backend ([`EventHub-Configurations`](https://github.com/Hansana-Sandamini/EventHub-Configurations.git))
 - **Spring Cloud Netflix Eureka Server**: Dynamic service discovery
 - **Spring Cloud Gateway (WebFlux)**: Reactive API gateway & routing
+- **PM2**: Process management & automatic process restart on GCP Compute Engine VM instances (`ecosystem.config.js`)
 
-## Infrastructure Startup Sequence
+---
 
-Infrastructure services **must** be launched in the strict order below before starting any domain microservices:
+## 🚀 Production Deployment & PM2 Process Management
 
-1. **Config-Server** (`9000`): Serves configurations to all downstream services.
-   ```bash
-   cd platform/config-server && ./mvnw spring-boot:run
-   ```
-2. **Service-Registry** (`9001`): Registers platform and microservice instances.
-   ```bash
-   cd platform/service-registry && ./mvnw spring-boot:run
-   ```
-3. **Api-Gateway** (`7000`): Listens for external requests and routes to discovered services.
-   ```bash
-   cd platform/api-gateway && ./mvnw spring-boot:run
-   ```
+On GCP Compute Engine VM instances, non-containerized platform infrastructure components are managed using **PM2** to guarantee process reliability and auto-restart capability:
 
-## Infrastructure Health Check URLs
+```javascript
+// ecosystem.config.js
+module.exports = {
+    apps : [
+        {
+            name   : "config-server",
+            script : "java -jar ./config-server/target/config-server-0.0.1-SNAPSHOT.jar",
+            log_file: "./logs/config-server.log"
+        },
+        {
+            name   : "service-registry",
+            script : "java -jar ./service-registry/target/Service-Registry-1.0.0.jar",
+            log_file: "./logs/service-registry.log"
+        },
+        {
+            name   : "api-gateway",
+            script : "java -jar ./api-gateway/target/api-gateway-0.0.1-SNAPSHOT.jar",
+            log_file: "./logs/api-gateway.log"
+        }
+    ]
+}
+```
 
-- **Config Server Status**: `http://localhost:9000/application/default`
-- **Eureka Service Dashboard**: `http://localhost:9001`
-- **API Gateway Routes**: `http://localhost:7000/actuator/gateway/routes`
+### PM2 Commands:
+```bash
+# Start all platform services using PM2 configuration
+pm2 start ecosystem.config.js
+
+# Check live process status
+pm2 status
+
+# Save current PM2 process list for system reboot auto-start
+pm2 save
+pm2 startup
+```
+
+---
+
+## 🌐 Infrastructure Health & Diagnostic Endpoints
+
+- **Production API Gateway Base URL**: `http://35.200.169.73:7000`
+- **Eureka Service Dashboard**: `http://35.200.169.73:9001` (GCP) / `http://localhost:9001` (Local)
+- **Config Server Status**: `http://35.200.169.73:9000/application/default`
+- **API Gateway Routes**: `http://35.200.169.73:7000/actuator/gateway/routes`
